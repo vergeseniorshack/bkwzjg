@@ -1,0 +1,31 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+version: '3.8'
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - PORT=4000
+      - DATABASE_URL=file:./dev.db
+      - JWT_SECRET=inventory-ledger-super-secret-key-2026
+      - CORS_ORIGIN=http://localhost:3000
+    volumes:
+      - backend-data:/app/prisma
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://backend:4000/api
+    depends_on:
+      - backend
+
+volumes:
+  backend-data:

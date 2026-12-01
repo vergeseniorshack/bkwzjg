@@ -1,0 +1,151 @@
+// Prisma schema for Inventory-Ledger
+// Supports SQLite for zero-setup execution and easily switches to PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      String   @default("ADMIN") // ADMIN, TRADER, ACCOUNTANT, STAFF
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id                    Int               @id @default(autoincrement())
+  name                  String            @unique
+  unitOfMeasure         String
+  description           String?
+  minStockAlert         Float             @default(5.0)
+  createdAt             DateTime          @default(now())
+  updatedAt             DateTime          @updatedAt
+
+  purchases             Purchase[]
+  inputProcessingBatches  ProcessingBatch[] @relation("InputCategory")
+  outputProcessingBatches ProcessingBatch[] @relation("OutputCategory")
+  resales               Resale[]
+}
+
+model Supplier {
+  id            Int        @id @default(autoincrement())
+  name          String
+  contactPerson String?
+  phone         String?
+  email         String?
+  address       String?
+  gstTin        String?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  purchases     Purchase[]
+}
+
+model Trader {
+  id            Int          @id @default(autoincrement())
+  name          String
+  contactPerson String?
+  phone         String?
+  email         String?
+  address       String?
+  gstTin        String?
+  creditLimit   Float?       @default(0)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  resales       Resale[]
+  collections   Collection[]
+}
+
+model Purchase {
+  id               Int              @id @default(autoincrement())
+  purchaseDate     DateTime         @default(now())
+  supplierId       Int
+  supplier         Supplier         @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  categoryId       Int
+  category         Category         @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  quantity         Float
+  unitPrice        Float
+  totalValue       Float
+  amountPaid       Float
+  remainingPayable Float
+  paymentStatus    String           @default("PENDING") // PAID | PARTIAL | PENDING
+  invoiceNumber    String?
+  notes            String?
+  isProcessed      Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  processingBatches ProcessingBatch[]
+}
+
+model ProcessingBatch {
+  id                Int       @id @default(autoincrement())
+  processingDate    DateTime  @default(now())
+  purchaseId        Int?
+  purchase          Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  inputCategoryId   Int
+  inputCategory     Category  @relation("InputCategory", fields: [inputCategoryId], references: [id], onDelete: Restrict)
+  inputQuantity     Float
+  outputCategoryId  Int
+  outputCategory    Category  @relation("OutputCategory", fields: [outputCategoryId], references: [id], onDelete: Restrict)
+  outputQuantity    Float
+  wastageQuantity   Float
+  wastagePercentage Float
+  processingCost    Float?    @default(0)
+  notes             String?
+  createdAt         DateTime  @default(now())
+}
+
+model Resale {
+  id                  Int          @id @default(autoincrement())
+  saleDate            DateTime     @default(now())
+  traderId            Int
+  trader              Trader       @relation(fields: [traderId], references: [id], onDelete: Restrict)
+  categoryId          Int
+  category            Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  quantity            Float
+  unitPrice           Float
+  totalValue          Float
+  amountReceived      Float
+  remainingReceivable Float
+  paymentStatus       String       @default("PENDING") // PAID | PARTIAL | PENDING
+  invoiceNumber       String?
+  notes               String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  collections         Collection[]
+}
+
+model Collection {
+  id              Int      @id @default(autoincrement())
+  collectionDate  DateTime @default(now())
+  traderId        Int
+  trader          Trader   @relation(fields: [traderId], references: [id], onDelete: Restrict)
+  resaleId        Int
+  resale          Resale   @relation(fields: [resaleId], references: [id], onDelete: Cascade)
+  amountCollected Float
+  paymentMethod   String?  @default("Cash") // Cash | Bank Transfer | Check
+  referenceNumber String?
+  notes           String?
+  createdAt       DateTime @default(now())
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  action      String   // CREATE, UPDATE, DELETE, PROCESS, COLLECT
+  entity      String   // Purchase, Resale, ProcessingBatch, Collection, Category, etc.
+  entityId    Int?
+  details     String?
+  performedBy String?  @default("Ahmed (Admin)")
+  createdAt   DateTime @default(now())
+}
